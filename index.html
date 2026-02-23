@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Smart Interview Bot</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            height: 100vh;
+            background: url("{{ url_for('static', filename='bg3.jpg') }}") no-repeat center center fixed;
+            background-size: cover;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .card {
+            width: 600px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            padding: 30px;
+            color: white;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            min-height: 60px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            border-radius: 12px;
+            border: none;
+            padding: 15px;
+            font-size: 15px;
+            resize: none;
+            outline: none;
+            margin-bottom: 20px;
+        }
+
+        textarea:disabled {
+            background: #e0e0e0;
+        }
+
+        .buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border-radius: 25px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .primary {
+            background: white;
+            color: black;
+        }
+
+        .primary:hover {
+            transform: translateY(-3px);
+        }
+
+        .secondary {
+            background: transparent;
+            border: 2px solid white;
+            color: white;
+        }
+
+        .secondary:hover {
+            background: white;
+            color: black;
+        }
+
+        .robot {
+            font-size: 50px;
+            margin-bottom: 15px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-12px); }
+            100% { transform: translateY(0px); }
+        }
+
+        .result-box {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 12px;
+        }
+
+        .highlight {
+            font-size: 20px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="card">
+
+    <div class="robot">🤖</div>
+
+    <h2 id="question">Click Start to Begin Interview</h2>
+
+    <textarea id="answer" disabled placeholder="Type your response here..."></textarea>
+
+    <div class="buttons">
+        <button id="startBtn" class="primary" onclick="startRound()">Start</button>
+        <button id="submitBtn" class="primary" onclick="submitAnswer()" style="display:none;">Submit</button>
+        <button id="skipBtn" class="secondary" onclick="skipQuestion()" style="display:none;">Skip</button>
+        <button id="exitBtn" class="secondary" onclick="showResult()" style="display:none;">Exit</button>
+    </div>
+
+    <div id="result"></div>
+
+</div>
+
+<script>
+function startRound() {
+    fetch('/start')
+    .then(response => response.json())
+    .then(data => {
+        document.getElementById("question").innerText = data.question;
+        document.getElementById("answer").disabled = false;
+        document.getElementById("answer").value = "";
+
+        document.getElementById("startBtn").style.display = "none";
+        document.getElementById("submitBtn").style.display = "inline";
+        document.getElementById("skipBtn").style.display = "inline";
+        document.getElementById("exitBtn").style.display = "inline";
+    });
+}
+
+function submitAnswer() {
+    let userAnswer = document.getElementById("answer").value;
+
+    if(userAnswer.trim() === "") {
+        alert("Please write an answer or skip.");
+        return;
+    }
+
+    fetch('/submit', {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answer: userAnswer })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.completed) {
+            showResult();
+        } else {
+            document.getElementById("question").innerText = data.question;
+            document.getElementById("answer").value = "";
+        }
+    });
+}
+
+function skipQuestion() {
+    fetch('/skip', { method: "POST" })
+    .then(response => response.json())
+    .then(data => {
+        if(data.completed) {
+            showResult();
+        } else {
+            document.getElementById("question").innerText = data.question;
+            document.getElementById("answer").value = "";
+        }
+    });
+}
+
+function showResult() {
+    fetch('/result')
+    .then(response => response.json())
+    .then(data => {
+
+        document.getElementById("question").innerText = "Interview Completed";
+        document.getElementById("answer").style.display = "none";
+
+        document.getElementById("submitBtn").style.display = "none";
+        document.getElementById("skipBtn").style.display = "none";
+        document.getElementById("exitBtn").style.display = "none";
+
+        let message = "";
+
+        if(data.percentage >= 70) {
+            message = "Excellent performance. You are interview ready.";
+        } else if(data.percentage >= 40) {
+            message = "Good attempt. Keep improving.";
+        } else {
+            message = "You need more structured answers. Practice more.";
+        }
+
+        document.getElementById("result").innerHTML =
+            `<div class="result-box">
+                Total Questions: ${data.total_questions} <br>
+                Answered: ${data.answered} <br>
+                Skipped: ${data.skipped} <br>
+                <div class="highlight">Score: ${data.percentage}%</div>
+                <div>${message}</div>
+            </div>`;
+    });
+}
+</script>
+
+</body>
+</html>
